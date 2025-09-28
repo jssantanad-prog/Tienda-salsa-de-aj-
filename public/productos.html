@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Productos - Tienda de Salsa de Ají</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <h1>🌶️ Salsa Ají Deluxe</h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Inicio</a>
+                <a href="/productos" class="nav-link active">Productos</a>
+                <span class="user-welcome" id="userWelcome">Usuario</span>
+                <a href="#" class="nav-link" id="logoutLink">Cerrar Sesión</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="products-main">
+        <div class="container">
+            <!-- User Welcome -->
+            <div class="user-header">
+                <h2 id="userGreeting">Bienvenido a nuestros productos</h2>
+                <p>Selecciona la cantidad de cada producto que deseas comprar</p>
+            </div>
+
+            <div class="products-layout">
+                <!-- Products Section -->
+                <section class="products-section">
+                    <h3>🏷️ Nuestras Salsas de Ají</h3>
+                    
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <p>Cargando productos...</p>
+                    </div>
+
+                    <div class="products-grid" id="productsGrid">
+                        <!-- Products will be loaded here -->
+                    </div>
+                </section>
+
+                <!-- Calculator Section -->
+                <aside class="calculator-section">
+                    <div class="calculator-card">
+                        <h3>🧮 Calculadora de Compra</h3>
+                        
+                        <div class="calculator-inputs">
+                            <div class="calc-row">
+                                <span>Subtotal:</span>
+                                <input type="text" id="subtotal" value="$0" readonly>
+                            </div>
+                            
+                            <div class="calc-row">
+                                <span>IVA (19%):</span>
+                                <input type="text" id="iva" value="$0" readonly>
+                            </div>
+                            
+                            <div class="calc-row">
+                                <span>Descuento (%):</span>
+                                <input type="number" id="descuentoPorcentaje" min="0" max="50" value="0">
+                            </div>
+                            
+                            <div class="calc-row">
+                                <span>Descuento ($):</span>
+                                <input type="text" id="descuentoMonto" value="$0" readonly>
+                            </div>
+                            
+                            <div class="calc-row total">
+                                <span><strong>TOTAL:</strong></span>
+                                <input type="text" id="totalPagar" value="$0" readonly>
+                            </div>
+                        </div>
+
+                        <div class="calculator-actions">
+                            <button class="btn-secondary" onclick="calcularTotal()">
+                                🔄 Calcular
+                            </button>
+                            <button class="btn-outline" onclick="limpiarCalculadora()">
+                                🗑️ Limpiar
+                            </button>
+                        </div>
+
+                        <!-- Cart Summary -->
+                        <div class="cart-summary">
+                            <h4>🛒 Tu Carrito</h4>
+                            <div class="cart-items" id="cartItems">
+                                <p class="empty-cart">No hay productos en el carrito</p>
+                            </div>
+                            
+                            <button class="btn-primary btn-full" onclick="procesarPago()">
+                                💳 Proceder al Pago
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </main>
+
+    <!-- Messages -->
+    <div id="messageContainer"></div>
+
+    <script>
+        // Variables globales
+        let productos = [];
+        let carrito = [];
+        let usuario = null;
+
+        // Inicializar página
+        async function inicializarPagina() {
+            await verificarSesion();
+            await cargarProductos();
+            setupEventListeners();
+        }
+
+        // Verificar sesión
+        async function verificarSesion() {
+            try {
+                const response = await fetch('/api/auth/check');
+                const data = await response.json();
+                
+                if (!data.loggedIn) {
+                    window.location.href = '/login';
+                    return;
+                }
+
+                usuario = data.user;
+                actualizarInfoUsuario();
+                
+            } catch (error) {
+                console.error('Error verificando sesión:', error);
+                window.location.href = '/login';
+            }
+        }
+
+        // Actualizar información del usuario
+        function actualizarInfoUsuario() {
+            document.getElementById('userWelcome').textContent = `Hola, ${usuario.nombre}`;
+            document.getElementById('userGreeting').textContent = `¡Hola, ${usuario.nombre}!`;
+        }
+
+        // Cargar productos
+        async function cargarProductos() {
+            try {
+                const response = await fetch('/api/productos');
+                
+                if (!response.ok) {
+                    throw new Error('Error al cargar productos');
+                }
+                
+                productos = await response.json();
+                mostrarProductos();
+                
+            } catch (error) {
+                mostrarMensaje('error', 'Error al cargar productos: ' + error.message);
+            }
+        }
+
+        // Mostrar productos
+        function mostrarProductos() {
+            const grid = document.getElementById('productsGrid');
+            const loading = document.getElementById('loading');
+            
+            loading.style.display = 'none';
+            
+            if (productos.length === 0) {
+                grid.innerHTML = '<p class="no-products">No hay productos disponibles</p>';
+                return;
+            }
+
+            grid.innerHTML = productos.map(producto => `
+                <div class="product-card">
+                    <div class="product-image">🌶️</div>
+                    <div class="product-info">
+                        <h4>${producto.nombre}</h4>
+                        <p class="product-desc">${producto.descripcion || 'Salsa de ají artesanal'}</p>
+                        <p class="product-price">$${producto.precio.toLocaleString()}</p>
+                        <p class="product-stock">Stock: ${producto.stock} unidades</p>
+                        
+                        <div class="product-controls">
+                            <div class="quantity-controls">
+                                <button class="qty-btn" onclick="cambiarCantidad(${producto.id}, -1)">-</button>
+                                <span class="qty-display" id="qty-${producto.id}">0</span>
+                                <button class="qty-btn" onclick="cambiarCantidad(${producto.id}, 1)">+</button>
+                            </div>
+                            <button class="btn-primary btn-small" onclick="agregarAlCarrito(${producto.id})">
+                                Agregar al Carrito
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Funciones de la calculadora
+        function cambiarCantidad(productoId, cambio) {
+            const qtyElement = document.getElementById(`qty-${productoId}`);
+            let cantidad = parseInt(qtyElement.textContent) + cambio;
+            
+            if (cantidad < 0) cantidad = 0;
+            
+            const producto = productos.find(p => p.id === productoId);
+            if (producto && cantidad > producto.stock) {
+                cantidad = producto.stock;
+                mostrarMensaje('error', 'No hay suficiente stock disponible');
+            }
+            
+            qtyElement.textContent = cantidad;
+        }
+
+        function agregarAlCarrito(productoId) {
+            const qtyElement = document.getElementById(`qty-${productoId}`);
+            const cantidad = parseInt(qtyElement.textContent);
+            
+            if (cantidad === 0) {
+                mostrarMensaje('error', 'Selecciona una cantidad mayor a 0');
+                return;
+            }
+
+            const producto = productos.find(p => p.id === productoId);
+            if (!producto) return;
+
+            if (cantidad > producto.stock) {
+                mostrarMensaje('error', 'No hay suficiente stock disponible');
+                return;
+            }
+
+            // Agregar al carrito
+            const itemExistente = carrito.find(item => item.id === productoId);
+            
+            if (itemExistente) {
+                itemExistente.cantidad += cantidad;
+            } else {
+                carrito.push({
+                    id: producto.id,
+                    nombre: producto.nombre,
+                    precio: producto.precio,
+                    cantidad: cantidad
+                });
+            }
+
+            // Resetear cantidad
+            qtyElement.textContent = '0';
+
+            // Actualizar interfaz
+            actualizarCalculadora();
+            mostrarMensaje('success', 'Producto agregado al carrito');
+        }
+
+        function actualizarCalculadora() {
+            // Calcular subtotal
+            const subtotal = carrito.reduce((total, item) => total + (item.precio * item.cantidad), 0);
+            
+            // Actualizar calculadora
+            calcularTotal();
+            actualizarResumenCarrito();
+        }
+
+        function calcularTotal() {
+            const descuentoPorcentaje = parseInt(document.getElementById('descuentoPorcentaje').value) || 0;
+            const subtotal = carrito.reduce((total, item) => total + (item.precio * item.cantidad), 0);
+            const iva = subtotal * 0.19;
+            const descuentoMonto = subtotal * (descuentoPorcentaje / 100);
+            const total = subtotal + iva - descuentoMonto;
+
+            // Actualizar displays
+            document.getElementById('subtotal').value = `$${subtotal.toLocaleString()}`;
+            document.getElementById('iva').value = `$${iva.toLocaleString()}`;
+            document.getElementById('descuentoMonto').value = `$${descuentoMonto.toLocaleString()}`;
+            document.getElementById('totalPagar').value = `$${total.toLocaleString()}`;
+        }
+
+        function limpiarCalculadora() {
+            document.getElementById('descuentoPorcentaje').value = 0;
+            calcularTotal();
+        }
+
+        function actualizarResumenCarrito() {
+            const cartItems = document.getElementById('cartItems');
+            
+            if (carrito.length === 0) {
+                cartItems.innerHTML = '<p class="empty-cart">No hay productos en el carrito</p>';
+                return;
+            }
+
+            cartItems.innerHTML = carrito.map(item => `
+                <div class="cart-item">
+                    <span>${item.nombre} x${item.cantidad}</span>
+                    <span>$${(item.precio * item.cantidad).toLocaleString()}</span>
+                </div>
+            `).join('');
+        }
+
+        function procesarPago() {
+            if (carrito.length === 0) {
+                mostrarMensaje('error', 'Agrega productos al carrito antes de pagar');
+                return;
+            }
+
+            const total = document.getElementById('totalPagar').value;
+            mostrarMensaje('success', `¡Pedido realizado! Total: ${total}`);
+            
+            // Simular pago
+            setTimeout(() => {
+                carrito = [];
+                actualizarCalculadora();
+                mostrarMensaje('success', '¡Compra exitosa! Gracias por tu pedido.');
+            }, 2000);
+        }
+
+        function setupEventListeners() {
+            // Cerrar sesión
+            document.getElementById('logoutLink').addEventListener('click', async (e) => {
+                e.preventDefault();
+                try {
+                    await fetch('/api/auth/logout', { method: 'POST' });
+                    window.location.href = '/';
+                } catch (error) {
+                    console.error('Error al cerrar sesión:', error);
+                }
+            });
+
+            // Actualizar calculadora cuando cambie el descuento
+            document.getElementById('descuentoPorcentaje').addEventListener('input', calcularTotal);
+        }
+
+        function mostrarMensaje(tipo, texto) {
+            const container = document.getElementById('messageContainer');
+            const mensaje = document.createElement('div');
+            mensaje.className = `message ${tipo}`;
+            mensaje.textContent = texto;
+            
+            container.appendChild(mensaje);
+            
+            setTimeout(() => {
+                mensaje.remove();
+            }, 5000);
+        }
+
+        // Inicializar cuando se carga la página
+        document.addEventListener('DOMContentLoaded', inicializarPagina);
+    </script>
+</body>
+</html>

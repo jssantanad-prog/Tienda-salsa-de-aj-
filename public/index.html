@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inicio - Tienda de Salsa de Ají</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <h1>🌶️ Salsa Ají Deluxe</h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link active">Inicio</a>
+                <a href="/productos" class="nav-link">Productos</a>
+                <a href="/login" class="nav-link">Iniciar Sesión</a>
+                <a href="/register" class="nav-link">Registrarse</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <h2>¡Bienvenido a la mejor tienda de salsa de ají!</h2>
+            <p>Descubre nuestros sabores únicos y auténticos, elaborados con los mejores ingredientes</p>
+            <div class="hero-buttons">
+                <a href="/productos" class="btn-primary">Ver Productos</a>
+                <a href="/register" class="btn-secondary">Crear Cuenta</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features">
+        <div class="container">
+            <h3>¿Por qué elegir nuestras salsas?</h3>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🌱</div>
+                    <h4>Ingredientes Naturales</h4>
+                    <p>Elaboradas con ajíes frescos y especias seleccionadas</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">👨‍🍳</div>
+                    <h4>Recetas Artesanales</h4>
+                    <p>Preparadas tradicionalmente con mucho sabor</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🚚</div>
+                    <h4>Envío Rápido</h4>
+                    <p>Recibe tus productos en la comodidad de tu hogar</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 Salsa Ají Deluxe. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Verificar si el usuario está logueado y actualizar navbar
+        async function checkAuth() {
+            try {
+                const response = await fetch('/api/auth/check');
+                const data = await response.json();
+                
+                if (data.loggedIn) {
+                    // Actualizar navbar para usuario logueado
+                    document.querySelector('.nav-links').innerHTML = `
+                        <a href="/" class="nav-link active">Inicio</a>
+                        <a href="/productos" class="nav-link">Productos</a>
+                        <span class="user-welcome">Hola, ${data.user.nombre}</span>
+                        <a href="#" class="nav-link" onclick="logout()">Cerrar Sesión</a>
+                    `;
+                }
+            } catch (error) {
+                console.log('Usuario no autenticado');
+            }
+        }
+
+        // Función para cerrar sesión
+        async function logout() {
+            try {
+                await fetch('/api/auth/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Error al cerrar sesión:', error);
+            }
+        }
+
+        // Verificar autenticación al cargar la página
+        document.addEventListener('DOMContentLoaded', checkAuth);
+    </script>
+</body>
+</html>
